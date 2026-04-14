@@ -1,68 +1,314 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
-	<title>Device Event Tester</title>
-	<meta charset="UTF-8">
+	<title>Device Event Platform</title>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+	<style>
+		body {
+			font-family: "Segoe UI", Arial, sans-serif;
+			background: #f4f6f9;
+			margin: 0;
+			padding: 20px;
+			color: #222;
+		}
+
+		.container {
+			max-width: 1100px;
+			margin: auto;
+		}
+
+		.card {
+			background: #fff;
+			padding: 20px;
+			border-radius: 12px;
+			box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+			margin-bottom: 20px;
+		}
+
+		h1 {
+			margin-bottom: 20px;
+			color: #0071ce;
+			text-align: center;
+		}
+
+		h2 {
+			margin-bottom: 12px;
+			color: #1f2937;
+		}
+
+		.btn-group {
+			margin-bottom: 15px;
+		}
+
+		button {
+			padding: 10px 16px;
+			border: none;
+			border-radius: 6px;
+			background-color: #0071ce;
+			color: white;
+			cursor: pointer;
+			margin-right: 10px;
+			margin-bottom: 10px;
+			font-size: 14px;
+		}
+
+		button:hover {
+			background-color: #005fa3;
+		}
+
+		.stats {
+			display: flex;
+			gap: 15px;
+			margin-top: 15px;
+			flex-wrap: wrap;
+		}
+
+		.stat-box {
+			flex: 1;
+			min-width: 180px;
+			background: #eef4ff;
+			padding: 15px;
+			border-radius: 8px;
+			text-align: center;
+			border-left: 5px solid #0071ce;
+		}
+
+		.stat-title {
+			font-size: 14px;
+			color: #555;
+			margin-bottom: 8px;
+		}
+
+		.stat-value {
+			font-size: 24px;
+			font-weight: bold;
+			color: #111827;
+		}
+
+		pre {
+			background: #111827;
+			color: #d1fae5;
+			padding: 15px;
+			border-radius: 8px;
+			max-height: 320px;
+			overflow: auto;
+			white-space: pre-wrap;
+			word-break: break-word;
+		}
+
+		.footer-note {
+			font-size: 13px;
+			color: #666;
+			margin-top: 10px;
+		}
+
+		canvas {
+			margin-top: 20px;
+			background: #fff;
+			border-radius: 8px;
+		}
+	</style>
 </head>
 
 <body>
-	<h2>Device Event Tester</h2>
+	<div class="container">
+		<h1>Device Event Platform</h1>
 
-	<button onclick="createDeviceEvent()">Create Event</button>
-	<button onclick="getAllEvents()">Get All Events</button>
-	<button onclick="getHealth()">Health</button>
+		<!-- DEVICE EVENT SECTION -->
+		<div class="card">
+			<h2>📡 Device Event Simulator</h2>
 
-	<pre id="output"></pre>
+			<div class="btn-group">
+				<button onclick="createDeviceEvent()">Create Event</button>
+				<button onclick="getAllEvents()">Get All Events</button>
+				<button onclick="getHealth()">Health Check</button>
+				<button onclick="loadMetrics()">Refresh Metrics</button>
+			</div>
+
+			<pre id="output">No data yet...</pre>
+		</div>
+
+		<!-- METRICS SECTION -->
+		<div class="card">
+			<h2>📊 Live Metrics</h2>
+
+			<div class="stats">
+				<div class="stat-box">
+					<div class="stat-title">Total Events</div>
+					<div id="total" class="stat-value">0</div>
+				</div>
+				<div class="stat-box">
+					<div class="stat-title">Processed</div>
+					<div id="processed" class="stat-value">0</div>
+				</div>
+				<div class="stat-box">
+					<div class="stat-title">Failed</div>
+					<div id="failed" class="stat-value">0</div>
+				</div>
+			</div>
+
+			<canvas id="metricsChart" height="100"></canvas>
+			<div class="footer-note">
+				Metrics auto-refresh after event creation to avoid processed count lag.
+			</div>
+		</div>
+	</div>
 
 	<script>
-		async function createDeviceEvent() {
-			console.log("Create Event clicked");
+		let chart;
 
-			const payload = {
-				deviceId: "RFID-1001",
-				storeId: "STORE-22",
-				eventType: "ITEM_SCANNED",
-				itemId: "SKU-12345",
+		function getRandomElement(arr) {
+			return arr[Math.floor(Math.random() * arr.length)];
+		}
+
+		function generateRandomId(prefix, max) {
+			return prefix + "-" + Math.floor(Math.random() * max);
+		}
+
+		function generateEvent() {
+			const eventTypes = ["ITEM_SCANNED", "DEVICE_HEARTBEAT", "DEVICE_ERROR"];
+
+			return {
+				deviceId: generateRandomId("RFID", 5000),
+				storeId: generateRandomId("STORE", 100),
+				eventType: getRandomElement(eventTypes),
+				itemId: "SKU-" + Math.floor(Math.random() * 100000),
 				status: "SUCCESS",
-				eventTime: "2026-04-13T10:15:00"
+				eventTime: new Date().toISOString()
 			};
+		}
+
+		async function createDeviceEvent() {
+			const payload = generateEvent();
 
 			try {
 				const response = await fetch('/api/device-events', {
 					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json'
-					},
+					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify(payload)
 				});
 
 				const text = await response.text();
-				console.log("POST response:", text);
+
+				if (!response.ok) {
+					throw new Error("HTTP " + response.status + ": " + text);
+				}
 
 				document.getElementById('output').textContent =
-					"POST Response:\n" + text;
+					"Generated Event:\n" +
+					JSON.stringify(payload, null, 2) +
+					"\n\nResponse:\n" + text;
+
+				// Refresh metrics multiple times to avoid processed count lagging by 1
+				refreshMetricsWithRetry();
 
 			} catch (error) {
-				console.error("POST failed:", error);
 				document.getElementById('output').textContent =
-					"POST Error:\n" + error;
+					"❌ API ERROR:\n" + error;
 			}
 		}
 
 		async function getAllEvents() {
-			const response = await fetch('/api/device-events');
-			const data = await response.json();
-			document.getElementById('output').textContent =
-				JSON.stringify(data, null, 2);
+			try {
+				const response = await fetch('/api/device-events');
+				const data = await response.json();
+
+				document.getElementById('output').textContent =
+					JSON.stringify(data, null, 2);
+			} catch (error) {
+				document.getElementById('output').textContent =
+					"Error:\n" + error;
+			}
 		}
 
 		async function getHealth() {
-			const response = await fetch('/actuator/health');
-			const data = await response.json();
-			document.getElementById('output').textContent =
-				JSON.stringify(data, null, 2);
+			try {
+				const response = await fetch('/actuator/health');
+				const data = await response.json();
+
+				const status = data.status === "UP" ? "✅ UP" : "❌ DOWN";
+
+				document.getElementById('output').textContent =
+					"Health Status: " + status + "\n\n" +
+					JSON.stringify(data, null, 2);
+
+			} catch (error) {
+				document.getElementById('output').textContent =
+					"Health Check Failed:\n" + error;
+			}
 		}
+
+		async function loadMetrics() {
+			try {
+				const response = await fetch('/metrics/custom');
+				const data = await response.json();
+
+				const total = Number(data.totalEvents || 0);
+				const processed = Number(data.processedEvents || 0);
+				const failed = Number(data.failedEvents || 0);
+
+				document.getElementById('total').textContent = total;
+				document.getElementById('processed').textContent = processed;
+				document.getElementById('failed').textContent = failed;
+
+				const values = [total, processed, failed];
+				const ctx = document.getElementById('metricsChart').getContext('2d');
+
+				if (chart) {
+					chart.destroy();
+				}
+
+				chart = new Chart(ctx, {
+					type: 'bar',
+					data: {
+						labels: ['Total', 'Processed', 'Failed'],
+						datasets: [{
+							label: 'Event Metrics',
+							data: values,
+							borderWidth: 1
+						}]
+					},
+					options: {
+						responsive: true,
+						plugins: {
+							legend: {
+								display: true
+							}
+						},
+						scales: {
+							y: {
+								beginAtZero: true,
+								ticks: {
+									precision: 0
+								}
+							}
+						}
+					}
+				});
+
+			} catch (error) {
+				console.error("Metrics error:", error);
+				document.getElementById('output').textContent =
+					"Metrics load failed:\n" + error;
+			}
+		}
+
+		function refreshMetricsWithRetry() {
+			loadMetrics();
+			setTimeout(loadMetrics, 400);
+			setTimeout(loadMetrics, 900);
+			setTimeout(loadMetrics, 1500);
+		}
+
+		// Initial load
+		loadMetrics();
+
+		// Optional auto refresh every 10 sec
+		setInterval(loadMetrics, 10000);
 	</script>
 </body>
 
