@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+	<title>Device Event Tester</title>
+	<meta charset="UTF-8">
+</head>
+
+<body>
+	<h2>Device Event Tester</h2>
+
+	<button onclick="createDeviceEvent()">Create Event</button>
+	<button onclick="getAllEvents()">Get All Events</button>
+	<button onclick="getHealth()">Health</button>
+
+	<pre id="output"></pre>
+
+	<script>
+		async function createDeviceEvent() {
+			console.log("Create Event clicked");
+
+			const payload = {
+				deviceId: "RFID-1001",
+				storeId: "STORE-22",
+				eventType: "ITEM_SCANNED",
+				itemId: "SKU-12345",
+				status: "SUCCESS",
+				eventTime: "2026-04-13T10:15:00"
+			};
+
+			try {
+				const response = await fetch('/api/device-events', {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json'
+					},
+					body: JSON.stringify(payload)
+				});
+
+				const text = await response.text();
+				console.log("POST response:", text);
+
+				document.getElementById('output').textContent =
+					"POST Response:\n" + text;
+
+			} catch (error) {
+				console.error("POST failed:", error);
+				document.getElementById('output').textContent =
+					"POST Error:\n" + error;
+			}
+		}
+
+		async function getAllEvents() {
+			const response = await fetch('/api/device-events');
+			const data = await response.json();
+			document.getElementById('output').textContent =
+				JSON.stringify(data, null, 2);
+		}
+
+		async function getHealth() {
+			const response = await fetch('/actuator/health');
+			const data = await response.json();
+			document.getElementById('output').textContent =
+				JSON.stringify(data, null, 2);
+		}
+	</script>
+</body>
+
+</html>
