@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Metrics Dashboard</title>
+    <meta charset="UTF-8">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+        }
+        h2 {
+            margin-bottom: 20px;
+        }
+        .chart-container {
+            width: 700px;
+            max-width: 100%;
+        }
+        button {
+            margin-bottom: 20px;
+            padding: 8px 14px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h2>Device Event Metrics Dashboard</h2>
+
+    <button onclick="loadMetrics()">Refresh Metrics</button>
+
+    <div class="chart-container">
+        <canvas id="metricsChart"></canvas>
+    </div>
+
+    <pre id="rawOutput"></pre>
+
+    <script>
+        let chart;
+
+        async function loadMetrics() {
+            try {
+                const response = await fetch('/metrics/custom');
+                const data = await response.json();
+
+                document.getElementById('rawOutput').textContent =
+                    JSON.stringify(data, null, 2);
+
+                const labels = ['Total Events', 'Processed Events', 'Failed Events'];
+                const values = [
+                    data.totalEvents || 0,
+                    data.processedEvents || 0,
+                    data.failedEvents || 0
+                ];
+
+                const ctx = document.getElementById('metricsChart').getContext('2d');
+
+                if (chart) {
+                    chart.destroy();
+                }
+
+                chart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Event Metrics',
+                            data: values,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                document.getElementById('rawOutput').textContent =
+                    'Error loading metrics: ' + error;
+            }
+        }
+
+        loadMetrics();
+    </script>
+</body>
+</html>
